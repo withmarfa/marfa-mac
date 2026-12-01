@@ -5,6 +5,10 @@ name: Checks
 # Changes selects jobs by path. An unmatched path selects all of them.
 # On a pull request, a change to this workflow or to the change classifier selects every job.
 # Checks is the required roll-up. A superseded run reports cancellation unless a job failed.
+# A run that Dependabot starts on a pull request is held: its jobs are skipped,
+# so it uses no runner, and the required check is never reported, which blocks
+# the merge. To run it, use `gh pr ready --undo <n> && gh pr ready <n>`, or
+# push to its branch.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -19,6 +23,7 @@ permissions:
 jobs:
   changes:
     name: Changes
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -118,9 +123,9 @@ jobs:
         run: python3 -m unittest discover -s .github/scripts -v
 
   checks:
-    name: Checks
+    name: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && 'Held CI' || 'Checks' }}
     needs: [changes, editor, actionlint, instructions, release-scripts]
-    if: ${{ !cancelled() || contains(needs.*.result, 'failure') }}
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') && (!cancelled() || contains(needs.*.result, 'failure')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

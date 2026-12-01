@@ -34,7 +34,7 @@ permissions:
 jobs:
   build:
     name: Build, sign and notarize
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: ${{ !(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]') && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     # The hosted image with Xcode 27 (a public preview at the time of writing).
     runs-on: xcode-27
     timeout-minutes: 90
