@@ -68,15 +68,19 @@ extension Knob.Value {
 @Observable
 final class Tuning {
     /// Add a knob here to show it in the panel; remove it here when it is settled. Today it holds the `Chips` group,
-    /// which adjusts `ChipLooks`, and the light shell prototype's text weight: when a chip value is settled, delete
-    /// its knob and keep its named default there.
+    /// which adjusts `ChipLooks`, and the light shell prototype's text weight and type icons: when a chip value is
+    /// settled, delete its knob and keep its named default there.
     ///
     /// To add one: declare it with `Knob.slider`, `.toggle` or `.picker`, with the code's own constant as its
     /// default, and list it here. Read it in the view with `number(_:)`, `choice(_:as:)` or, for a toggle,
     /// `tuning[knob] == .flag(true)`, behind `#if DEBUG` with the constant in the `#else`, so Release keeps the
     /// constant. The `Copy` button turns the values into text to paste into a chat. Settle a knob by deleting its
     /// declaration, its use and this entry in one change; none stays as a setting. Panel text is not localized.
-    static let shared = Tuning(knobs: Chips.fields.map(\.knob) + [LightShellInk.weightKnob])
+    static let shared: Tuning = {
+        let tuning = Tuning(knobs: Chips.fields.map(\.knob) + [LightShellInk.weightKnob, LightShellInk.iconsKnob])
+        LightShellInk.applyLaunchArguments(to: tuning)
+        return tuning
+    }()
 
     static let prefix = "tuning."
 

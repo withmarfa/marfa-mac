@@ -56,6 +56,20 @@ enum LightShellInk {
     static let weightKnob = Knob.picker("Light shell", "Text weight", Weight.regular)
     static var emphasis: Font.Weight { Tuning.shared.choice(weightKnob, as: Weight.self) == .medium ? .medium : .regular }
 
+    /// Frame FD3's one difference from FD2: each row's type icon sits on a tile of the type's colour, 13% over white.
+    /// The Tuning panel switches it live; `-MarfaMacLightShellIcons tint` starts with it on.
+    enum Icons: String, CaseIterable { case bare = "Bare", tint = "On a tint" }
+    static let iconsKnob = Knob.picker("Light shell", "Type icons", Icons.bare)
+    static let iconsFlag = "-MarfaMacLightShellIcons"
+    static var iconsOnTint: Bool { Tuning.shared.choice(iconsKnob, as: Icons.self) == .tint }
+
+    /// Applies the launch arguments that choose a knob, over what an earlier run kept.
+    static func applyLaunchArguments(to tuning: Tuning) {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let at = arguments.firstIndex(of: iconsFlag), arguments.indices.contains(at + 1) else { return }
+        tuning[iconsKnob] = .option(arguments[at + 1] == "tint" ? Icons.tint.rawValue : Icons.bare.rawValue)
+    }
+
     static let sky = Color(hex: 0x1F6BF2)
     static let sea = Color(hex: 0x0E8478)
     static let leaf = Color(hex: 0x2A8F47)
@@ -441,13 +455,7 @@ private struct LightShellRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(typeGlyph: row.icon)
-                .resizable()
-                .scaledToFit()
-                .fontWeight(.regular)
-                .frame(width: 15, height: 15)
-                .frame(width: 16, height: 16)
-                .foregroundStyle(LightShellInk.type(row.icon))
+            icon
             Text(verbatim: row.title)
                 .fontWeight(LightShellInk.emphasis)
                 .lineLimit(1)
@@ -468,12 +476,41 @@ private struct LightShellRow: View {
             Text(verbatim: row.time).monospacedDigit().foregroundStyle(LightShellInk.text3).lineLimit(1).frame(width: 60, alignment: .trailing)
         }
         .padding(.horizontal, 12)
-        .frame(height: 38)
+        .frame(height: LightShellInk.iconsOnTint ? 42 : 38)
         .background {
             if selected || hovered { RoundedRectangle(cornerRadius: 8).fill(selected ? LightShellInk.selected : LightShellInk.hover) }
         }
         .contentShape(RoundedRectangle(cornerRadius: 8))
         .onHover { hovered = $0 }
+    }
+}
+
+extension LightShellRow {
+    /// The type's icon in its colour: bare, or on a 24 point tile with 5 points inside, 7 point corners and the colour
+    /// at 13% over white.
+    @ViewBuilder fileprivate var icon: some View {
+        let color = LightShellInk.type(row.icon)
+        if LightShellInk.iconsOnTint {
+            Image(typeGlyph: row.icon)
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.regular)
+                .padding(5)
+                .frame(width: 24, height: 24)
+                .foregroundStyle(color)
+                .background {
+                    RoundedRectangle(cornerRadius: 7).fill(Color.white)
+                    RoundedRectangle(cornerRadius: 7).fill(color.opacity(0.13))
+                }
+        } else {
+            Image(typeGlyph: row.icon)
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.regular)
+                .frame(width: 15, height: 15)
+                .frame(width: 16, height: 16)
+                .foregroundStyle(color)
+        }
     }
 }
 
