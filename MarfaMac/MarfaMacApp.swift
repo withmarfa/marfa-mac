@@ -51,6 +51,12 @@ struct MarfaMacApp: App {
     @State private var settingsLauncher = SettingsLauncher()
     private var libraries: Libraries { delegate.libraries }
     static let mainWindowID = "main"
+    #if DEBUG
+    /// The light shell prototype stands alone when it is asked for at launch.
+    private static var mainLaunch: SceneLaunchBehavior { LightShellView.isRequested ? .suppressed : .automatic }
+    #else
+    private static var mainLaunch: SceneLaunchBehavior { .automatic }
+    #endif
 
     // No scene takes a URL the system hands the app (`handlesExternalEvents(matching: [])`), so none opens a window
     // for one and each reaches `AppDelegate.application(_:open:)`.
@@ -76,6 +82,7 @@ struct MarfaMacApp: App {
         .handlesExternalEvents(matching: [])
         .defaultSize(width: 1100, height: 720)
         .windowResizability(.contentMinSize)
+        .defaultLaunchBehavior(Self.mainLaunch)
         .commands {
             AppCommands(library: libraries.current, host: libraries.host, shortcuts: libraries.shortcuts)
             PlaceCommands(library: libraries.current, libraries: libraries)
@@ -115,6 +122,18 @@ struct MarfaMacApp: App {
         .commandsRemoved()
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.suppressed)
+
+        Window(Text(verbatim: "Light Shell"), id: LightShellView.windowID) {
+            LightShellView(libraries: libraries)
+                .environment(libraries)
+                .opensItemLinks(delegate.itemLinks)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .handlesExternalEvents(matching: [])
+        .defaultSize(width: 1440, height: 900)
+        .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(LightShellView.isRequested ? .presented : .suppressed)
         #endif
 
         WindowGroup("Item", for: ItemID.self) { $id in

@@ -86,6 +86,7 @@ struct TuningCommands: Commands {
     var body: some Commands {
         CommandMenu(menuTitle) {
             Button { openWindow(id: TuningPanel.windowID) } label: { Text(verbatim: "Show Tuning Panel") }
+            Button { openWindow(id: LightShellView.windowID) } label: { Text(verbatim: "Show Light Shell") }
         }
     }
 }
