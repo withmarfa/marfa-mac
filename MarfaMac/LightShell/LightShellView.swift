@@ -453,12 +453,13 @@ private struct LightShellRow: View {
                 .lineLimit(1)
                 .layoutPriority(2)
             if let context = row.context {
-                // Never squeezed to a stray letter: it keeps room for a word and an ellipsis.
-                Text(verbatim: context)
-                    .foregroundStyle(LightShellInk.text3)
-                    .lineLimit(1)
-                    .frame(minWidth: 56, alignment: .leading)
-                    .layoutPriority(1)
+                // Whole where it fits; otherwise cut, but never to a stray letter.
+                ViewThatFits(in: .horizontal) {
+                    Text(verbatim: context).lineLimit(1).fixedSize()
+                    Text(verbatim: context).lineLimit(1).frame(minWidth: 56, alignment: .leading)
+                }
+                .foregroundStyle(LightShellInk.text3)
+                .layoutPriority(1)
             }
             TierChip(tier: row.tier)
             Spacer(minLength: 0)
