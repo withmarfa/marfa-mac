@@ -453,9 +453,11 @@ private struct LightShellRow: View {
                 .lineLimit(1)
                 .layoutPriority(2)
             if let context = row.context {
+                // Never squeezed to a stray letter: it keeps room for a word and an ellipsis.
                 Text(verbatim: context)
                     .foregroundStyle(LightShellInk.text3)
                     .lineLimit(1)
+                    .frame(minWidth: 56, alignment: .leading)
                     .layoutPriority(1)
             }
             TierChip(tier: row.tier)
