@@ -733,10 +733,10 @@ struct RenderedWindow<Detail: View>: View {
             let raycast = OwnerWebhook.Maker(kind: .app, id: "raycast", name: "Raycast")
             let zine = OwnerWebhook.Maker(kind: .key, id: "k2", name: "Lisbon zine importer")
             state.webhooks = [
-                OwnerWebhook(id: "w1", url: "https://build.castell.studio/hooks/marfa", events: ["item.created", "item.updated", "item.trashed"], typeFilter: "core.task", secretTail: "8f2c", active: true, created: Self.days(48), maker: ownMaker),
-                OwnerWebhook(id: "w2", url: "https://hooks.ledgerly.app/marfa", events: ["item.created"], typeFilter: "core.task", secretTail: "1a9d", active: false, created: Self.days(20), maker: ownMaker),
-                OwnerWebhook(id: "w3", url: "https://raycast.castell.studio/notify", events: ["item.created", "item.updated"], typeFilter: "core.task", secretTail: "5e07", active: true, created: Self.days(30), maker: raycast),
-                OwnerWebhook(id: "w4", url: "https://zine.castell.studio/hooks/new", events: ["item.created"], typeFilter: "core.bookmark", secretTail: "c3b1", active: true, created: Self.days(12), maker: zine),
+                OwnerWebhook(id: "w1", version: 1, url: "https://build.castell.studio/hooks/marfa", events: ["item.created", "item.updated", "item.trashed"], typeFilter: "core.task", secretTail: "8f2c", active: true, created: Self.days(48), maker: ownMaker),
+                OwnerWebhook(id: "w2", version: 1, url: "https://hooks.ledgerly.app/marfa", events: ["item.created"], typeFilter: "core.task", secretTail: "1a9d", active: false, created: Self.days(20), maker: ownMaker),
+                OwnerWebhook(id: "w3", version: 1, url: "https://raycast.castell.studio/notify", events: ["item.created", "item.updated"], typeFilter: "core.task", secretTail: "5e07", active: true, created: Self.days(30), maker: raycast),
+                OwnerWebhook(id: "w4", version: 1, url: "https://zine.castell.studio/hooks/new", events: ["item.created"], typeFilter: "core.bookmark", secretTail: "c3b1", active: true, created: Self.days(12), maker: zine),
             ]
             state.deliveries["w4"] = [
                 WebhookDeliveryInfo(id: "d4", event: "item.created", status: .failed, statusCode: 502, attempts: 3, error: "The receiver answered 502.", created: .now.addingTimeInterval(-3600)),
@@ -1123,7 +1123,7 @@ struct RenderedWindow<Detail: View>: View {
         let host = owner()
         (host.ownerCalls as? FakeOwnerCalls)?.state.withLock {
             $0.webhooks.append(
-                OwnerWebhook(id: "w5", url: "https://old.example.com/hook", events: ["item.created"], typeFilter: nil, secretTail: "0d4e", active: true, created: Self.days(90), maker: .init(kind: .key, id: "k-gone", name: nil)))
+                OwnerWebhook(id: "w5", version: 1, url: "https://old.example.com/hook", events: ["item.created"], typeFilter: nil, secretTail: "0d4e", active: true, created: Self.days(90), maker: .init(kind: .key, id: "k-gone", name: nil)))
         }
         try await page(.webhooks, host, named: "Webhooks, a revoked key's among them")
     }

@@ -383,14 +383,14 @@ import Observation
     }
 
     /// Changes the events from the webhook as the server holds it just now, not as the page last read it, so an event
-    /// another app turned on or off in between is kept. The server takes no version for a webhook, so a change in the moment
-    /// between this read and the send can still be replaced.
+    /// another app turned on or off in between is kept. The change names the version read, so one made in the moment
+    /// between this read and the send is refused.
     private func changeEvents(of id: String, _ build: (OwnerWebhook) -> [String]) async {
         guard mayChange(id) else { return }
         rowErrors[id] = nil
         do {
             let current = try await context.calls.webhook(id)
-            await change(id, WebhookChange(events: build(current)))
+            await change(id, WebhookChange(version: current.version, events: build(current)))
         } catch {
             if error == .notFound { markGone(id) }
             rowErrors[id] = error
@@ -404,6 +404,7 @@ import Observation
             take(try await context.calls.change(webhook: id, change))
         } catch {
             if error == .notFound { markGone(id) }
+            if error == .conflict { await load() }
             await context.learn(from: error)
             throw error
         }
@@ -449,11 +450,11 @@ import Observation
 
     func setType(_ type: String?, for webhook: OwnerWebhook) async {
         guard type != webhook.typeFilter else { return }
-        await change(webhook.id, WebhookChange(typeFilter: .some(type)))
+        await change(webhook.id, WebhookChange(version: webhook.version, typeFilter: .some(type)))
     }
 
     func turnOn(_ webhook: OwnerWebhook) async {
-        await change(webhook.id, WebhookChange(active: true))
+        await change(webhook.id, WebhookChange(version: webhook.version, active: true))
     }
 
     func askToTurnOff(_ webhook: OwnerWebhook) {
@@ -478,7 +479,7 @@ import Observation
         question = nil
         switch asked.action {
         case .turnOff(let id):
-            await change(id, WebhookChange(active: false))
+            if let webhook = webhook(id) { await change(id, WebhookChange(version: webhook.version, active: false)) }
         case .delete(let id):
             rowErrors[id] = nil
             do {
@@ -513,10 +514,10 @@ import Observation
     }
 
     func saveAddress() async {
-        guard case .address(let id)? = sheet, canSaveAddress, mayChange(id) else { return }
+        guard case .address(let id)? = sheet, canSaveAddress, mayChange(id), let webhook = webhook(id) else { return }
         isSavingAddress = true
         do {
-            try await apply(id, WebhookChange(url: Self.normalized(addressDraft)))
+            try await apply(id, WebhookChange(version: webhook.version, url: Self.normalized(addressDraft)))
         } catch {
             addressError = OwnerWording.line(error)
             isSavingAddress = false

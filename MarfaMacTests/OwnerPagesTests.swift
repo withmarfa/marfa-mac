@@ -483,7 +483,7 @@ nonisolated final class FakeOwnerCalls: OwnerCalls {
         return state.withLock { state in
             state.webhooksMade.append(webhook)
             let made = OwnerWebhook(
-                id: "hook-\(state.webhooks.count + 1)", url: webhook.url, events: webhook.events, typeFilter: webhook.typeFilter,
+                id: "hook-\(state.webhooks.count + 1)", version: 1, url: webhook.url, events: webhook.events, typeFilter: webhook.typeFilter,
                 secretTail: "8f2c", active: true, created: .now,
                 maker: .init(kind: .app, id: "maker", name: "Marfa for Mac"))
             state.webhooks.append(made)
@@ -495,7 +495,9 @@ nonisolated final class FakeOwnerCalls: OwnerCalls {
         try enter("changeWebhook")
         return try state.withLock { state throws(OwnerFailure) in
             guard let index = state.webhooks.firstIndex(where: { $0.id == id }) else { throw .notFound }
+            guard state.webhooks[index].version == change.version else { throw .conflict }
             state.webhookChanges.append((id, change))
+            state.webhooks[index].version += 1
             if let url = change.url { state.webhooks[index].url = url }
             if let events = change.events { state.webhooks[index].events = events }
             if let filter = change.typeFilter { state.webhooks[index].typeFilter = filter }
