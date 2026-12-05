@@ -38,7 +38,7 @@ A place lists items. Its layout, filters, sort, grouping and properties are its 
 - **The app saves changes to a place's default view immediately** (`PlaceDefaults`). Reset View restores it. Types, Collections and Sources have none.
 - **Marfa holds a saved view's title, query, sort and group.** The app holds layout and properties (`ViewMacSettings` in `ViewLayouts`).
 - **Saved view writes name the changed settings and use the current row** (`Browser+ViewWrites`).
-- **Unsaved changes stay in the window.** Save View retries them (`hasViewChanges`). Offline changes wait by setting through closing and quitting (`PendingViewChanges`). Refused ones go to the clipboard in words.
+- **Unsaved changes stay in the window.** Save View retries them (`hasViewChanges`). Offline changes wait by setting through closing and quitting (`PendingViewChanges`). Refused offline changes go to the clipboard in words.
 - **Revert View writes back each setting the window changed as it was at opening** (`openedView`), Marfa's whole. One changed elsewhere since stays, and the person is told.
 - **While a change waits, the window lists its preview** (`viewPreview`).
 - **Undo takes back only its own step.**
@@ -55,7 +55,7 @@ A place lists items. Its layout, filters, sort, grouping and properties are its 
 ## Layouts
 
 - **The Library opens as a table, and as a list while it holds ten items or fewer** (`Browser.naturalLayout`). It and the Archive list Name, Type, Source and Edited, latest first (`listsByOrigin`).
-- **The Feed opens in Digest, newest created first.** Any list offers it.
+- **The Feed opens in Digest, newest created first.** Any list offers it. Cards show type, source, title, text, and pictures.
 - **Digest stacks messages by `in-thread` and excerpts by `excerpt-of`** (`DigestLayout`). Piles span sources, sort by newest visible member, and open from earlier cards.
 - **Digest and board lanes draw by page.** Counts and Select All cover all.
 - **Several chosen items show a command capsule** (`SelectionCapsule`), a pile beside a list (`SelectionPile`). Escape clears them.
@@ -71,7 +71,7 @@ A place lists items. Its layout, filters, sort, grouping and properties are its 
 - **A gallery card with no picture shows its opening lines, else its type's mark.**
 - **A row stays where seen until the pointer or keys leave** (`RowHold`).
 - **A drop in a lane is one edit.** Not Set clears the field; Set and date lanes refuse a drop.
-- **Table text aligns with the title** (`TopRowSpace.titleLead`). Name fills spare space. Columns fit their words, and the last hide whole if the rest do not fit (`ItemTableRoom`).
+- **Table text aligns with the title** (`TopRowSpace.titleLead`). Widths sample 120 rows (`ItemTableFit`). Name fills spare space until resized. A column keeps the width its words fit, up to its style's widest; the last hide whole if others do not fit (`ItemTableRoom`).
 
 ## Sub-items
 
@@ -109,10 +109,9 @@ A filter is a `FilterClause`: a field, a `FilterOp` and values, shown as a chip.
 | To and from a saved view's query | `ViewDraft` in `ViewDraft+Filters.swift` |
 
 - **Filter changes reach every part above.** Test that local matching and queries keep the same items (`FilterClauseTests`, `ViewDraftTests`).
-- **The window's filter is one list, joined all by and or all by or,** with no group. A mix is refused before it is sent (`Unkept.mixedFilters`), except an "is" of several words, written as "is not" the rest (`ViewDraft.complement`).
-- **A saved view's group or `in` condition is kept as written.** The Filter page locks it in Marfa's words, and no write flattens, rewrites or drops it (`ViewDraft.unshownConditions`).
+- **The window's filter has no group and joins all by and or all by or.** A mix is refused (`Unkept.mixedFilters`), except an "is" of several words, written as "is not" the rest. A saved view's group or `in` condition stays in place with the same meaning (`ViewDraft.unshownConditions`).
 - **Untouched Type conditions stay,** including every type in an Any filter.
-- **A view takes ten conditions.** Each value and each bound of a date counts; a group adds none and an `in` list one.
+- **A view takes ten conditions.** Each value, date bound and group condition counts.
 - **Marfa has no relative date,** so the Filter page offers none. A default view still reads relative dates it already holds (`FilterOp.isRelative`).
 - **Marfa offers no "does not include"** for people or tags and no filters on lists of words.
 - **Datetime filters use the Mac's clock and offset.** Date-only filters use UTC (`FilterTarget.isDateOnly`).

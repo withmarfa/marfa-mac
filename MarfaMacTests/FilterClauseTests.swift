@@ -533,7 +533,7 @@ struct FilterClauseTests {
         let seed = ViewDraft.options(for: view, catalogue: Self.catalogue)
         let result = ViewDraft.replacing(
             query, with: FilterState(clauses: [Self.clause("field.status", .is, ["done"])]), targets: Self.targets, seededTypes: nil, catalogue: Self.catalogue)
-        #expect(result.query.filter == #"id eq "x" AND properties.owner eq "ann" AND state eq "active" AND properties.status eq "done""#)
+        #expect(result.query.filter == #"id eq "x" AND properties.owner eq "ann" AND properties.status eq "done" AND state eq "active""#)
         #expect(seed.filter.clauses.count == 1)
     }
 
@@ -564,7 +564,62 @@ struct FilterClauseTests {
         #expect(result.unkept.isEmpty)
         let written = try ViewDraft.terms(of: result.query.filter)
         #expect(written.join == .all)
-        #expect(written.terms == [Self.owners, Self.eq("priority", "low")])
+        #expect(written.terms == [Self.eq("priority", "low"), Self.owners])
+    }
+
+    @Test func aKeptGroupAndInListKeepTheirPlaceAmongTheChipsEdited() throws {
+        let notesX = FilterNode.condition(FilterCondition(field: .property("notes"), operator: .contains, value: .text("x")))
+        let filter = try Self.text([Self.owners, Self.eq("priority", "high"), Self.statuses, notesX])
+        let query = LibraryViewQuery(types: [Self.task], filter: filter)
+        let view = LibraryView(id: ItemID("v"), title: "V", query: query)
+        let seed = ViewDraft.options(for: view, catalogue: Self.catalogue).filter
+        #expect(seed.clauses.map(\.field) == ["field.priority", "field.notes"])
+        var state = seed
+        state.clauses[0].values = ["low"]
+        let edited = ViewDraft.replacing(query, with: state, targets: Self.targets, seededTypes: nil, catalogue: Self.catalogue)
+        #expect(edited.unkept.isEmpty)
+        #expect(try ViewDraft.terms(of: edited.query.filter).terms == [Self.owners, Self.eq("priority", "low"), Self.statuses, notesX])
+        // A chip taken away leaves the others where they were.
+        state.clauses.remove(at: 0)
+        let removed = ViewDraft.replacing(query, with: state, targets: Self.targets, seededTypes: nil, catalogue: Self.catalogue)
+        #expect(try ViewDraft.terms(of: removed.query.filter).terms == [Self.owners, Self.statuses, notesX])
+    }
+
+    /// A filter of exactly the longest text the core takes, whose group lists fifty words with no spaces the core writes back with
+    /// one, so the group alone is longer written than read.
+    private static func fullFilter(leading: String) -> String {
+        func text(padding: Int) -> String {
+            let words = (0..<50).map { index in "\"" + String(repeating: "w", count: 20 + (index == 0 ? padding : 0)) + "\"" }
+            return leading + " AND (properties.owner in [" + words.joined(separator: ",") + "] OR properties.owner eq \"x\")"
+        }
+        return text(padding: 2048 - text(padding: 0).utf16.count)
+    }
+
+    @Test func aWriteThatCannotEncodeWhatItKeepsRefusesAndLeavesTheFilterAsItWas() throws {
+        let filter = Self.fullFilter(leading: #"properties.priority eq "high""#)
+        #expect(filter.utf16.count == 2048)
+        let query = LibraryViewQuery(types: [Self.task], filter: filter)
+        let view = LibraryView(id: ItemID("v"), title: "V", query: query)
+        #expect(ViewDraft.options(for: view, catalogue: Self.catalogue).filter.clauses == [Self.clause("field.priority", .is, ["high"])])
+        func refused(_ unkept: [ViewDraft.Unkept]) -> Bool { unkept.contains { if case .refused = $0 { true } else { false } } }
+        // Removing the only chip writes the kept group alone, which is longer than the text it was read from.
+        let removed = ViewDraft.replacing(query, with: FilterState(clauses: []), targets: Self.targets, seededTypes: nil, catalogue: Self.catalogue)
+        #expect(removed.query.filter == filter)
+        #expect(refused(removed.unkept))
+        // A chip changed to a longer word is refused the same way.
+        let longer = ViewDraft.replacing(
+            query, with: FilterState(clauses: [Self.clause("field.priority", .is, ["low"])]), targets: Self.targets, seededTypes: nil,
+            catalogue: Self.catalogue)
+        #expect(longer.query.filter == filter)
+        #expect(refused(longer.unkept))
+        // So is a new view's Type filter that drops the place's own exact type and keeps the rest.
+        let place = LibraryViewQuery(filter: Self.fullFilter(leading: #"type eq "core.task""#))
+        var targets = Self.targets
+        targets[FilterTarget.type.id] = .type
+        let added = ViewDraft.adding(
+            FilterState(clauses: [Self.clause(FilterTarget.type.id, .is, ["core.note"])]), to: place, targets: targets, catalogue: Self.catalogue)
+        #expect(added.query == place)
+        #expect(refused(added.unkept))
     }
 
     @Test func aFilterOfOneGroupOrOfAnyJoinWithAGroupIsShownAsNoChipsAndKeptWhole() throws {

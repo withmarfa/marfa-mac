@@ -9,7 +9,7 @@ import Marfa
 /// says Any. The window offers no group, so a combination that needs both joins is not held (`Unkept.mixedFilters`), except
 /// where the chip can be said the other way: "is" several words of a closed field is saved as "is not" its other words, which
 /// joins by AND. A group or an `in` condition that a view already holds is not the window's to show or change: it is kept
-/// as it is beside whatever the window writes (`unshownConditions`).
+/// with the same meaning and in its place among whatever the window writes (`unshownConditions`).
 /// Reading and writing stay together so both directions can be checked against the same grammar.
 nonisolated extension ViewDraft {
     /// The field the row stores the Type filter under, which a view also holds as its listed types.
@@ -180,10 +180,11 @@ nonisolated extension ViewDraft {
 
     /// The conditions of `base` (the place's or the view's own) with the clauses added. Where nothing is added, `unchanged` is
     /// the filter. A clause that cannot be held is named and left out, never saved wrong; a combination that cannot be
-    /// held leaves the filter as it was.
+    /// held leaves the filter as it was. `after` says, for each of the base's conditions, the fields of the clauses that stood before it, so it
+    /// keeps its place among them; where it says nothing the base's conditions come first.
     static func combine(
         base: Parsed, adding state: FilterState, targets: [String: FilterTarget], catalogue: Catalogue, calendar: Calendar = .current,
-        keeping unchanged: String?
+        keeping unchanged: String?, placing after: [Set<String>] = []
     ) -> Combination {
         var unkept: [Unkept] = []
         var entries: [(clause: FilterClause, target: FilterTarget, piece: Piece)] = []
@@ -224,7 +225,22 @@ nonisolated extension ViewDraft {
                 }
             }
         }
-        let nodes = held + pieces.flatMap(\.conditions).map(FilterNode.condition)
+        // A node of the base stands after the last piece of a clause that stood before it, and never before another base node.
+        var places: [Int] = []
+        for index in held.indices {
+            let before = index < after.count ? after[index] : []
+            let place = entries.lastIndex { before.contains($0.clause.field) }.map { $0 + 1 } ?? 0
+            places.append(max(place, places.last ?? 0))
+        }
+        var nodes: [FilterNode] = []
+        var next = 0
+        for index in 0...pieces.count {
+            while next < held.count, places[next] <= index {
+                nodes.append(held[next])
+                next += 1
+            }
+            if index < pieces.count { nodes += pieces[index].conditions.map(FilterNode.condition) }
+        }
         let total = count(of: nodes)
         guard total <= maxConditions else { return Combination(filter: unchanged, unkept: unkept + [.tooManyFilters], count: total) }
         do {
@@ -605,6 +621,7 @@ nonisolated extension ViewDraft {
         _ state: FilterState, to query: LibraryViewQuery, targets: [String: FilterTarget], catalogue: Catalogue, calendar: Calendar = .current,
         replacingTypes: Bool = true
     ) -> (query: LibraryViewQuery, unkept: [Unkept]) {
+        let original = query
         var query = query
         var clauses = state.savable.clauses
         let matchesAny = state.savable.matchesAny
@@ -627,7 +644,11 @@ nonisolated extension ViewDraft {
                     let rest = parsed.terms.filter { node in
                         if case .condition(let condition) = node { !own.conditions.contains(condition) } else { true }
                     }
-                    query.filter = rest.isEmpty ? nil : try? FilterExpression(join: parsed.join, conditions: rest).encoded()
+                    do {
+                        query.filter = rest.isEmpty ? nil : try FilterExpression(join: parsed.join, conditions: rest).encoded()
+                    } catch {
+                        return (original, [.refused(message(of: error))])
+                    }
                     let narrowed = narrowing(chosen, listed: query.types, catalogue: catalogue)
                     if let types = narrowed.types { query.types = types }
                     if !narrowed.asFilter { clauses.remove(at: index) }
@@ -691,11 +712,28 @@ nonisolated extension ViewDraft {
         window = normalized(window.clauses, matchesAny: window.matchesAny)
         let ownedConditions = Set(owned.flatMap(\.conditions).map(FilterNode.condition))
         let kept = parsed.terms.filter { !ownedConditions.contains($0) }
+        // Each kept node stands after the clauses it did, so a write moves none of them.
+        let ownedAt = owned.compactMap { item in
+            item.conditions.compactMap { parsed.terms.firstIndex(of: .condition($0)) }.min().map { ($0, item.clause.field) }
+        }
+        let before = kept.map { node in
+            parsed.terms.firstIndex(of: node).map { index in Set(ownedAt.filter { $0.0 < index }.map(\.1)) } ?? []
+        }
         let combination = combine(
             base: Parsed(terms: kept, join: parsed.join), adding: window, targets: targets, catalogue: catalogue, calendar: calendar,
-            keeping: nil)
+            keeping: nil, placing: before)
         if combination.unkept.contains(where: refusesFilter) { return (query, combination.unkept) }
-        result.filter = combination.filter ?? (kept.isEmpty ? nil : try? FilterExpression(join: parsed.join, conditions: kept).encoded())
+        if let text = combination.filter {
+            result.filter = text
+        } else if kept.isEmpty {
+            result.filter = nil
+        } else {
+            do {
+                result.filter = try FilterExpression(join: parsed.join, conditions: kept).encoded()
+            } catch {
+                return (query, combination.unkept + [.refused(message(of: error))])
+            }
+        }
         return (result, combination.unkept)
     }
 }
