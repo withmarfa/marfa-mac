@@ -1,4 +1,10 @@
 import Foundation
+import enum Marfa.FilterNode
+import struct Marfa.FilterCondition
+import struct Marfa.FilterExpression
+import enum Marfa.FilterJoin
+import enum Marfa.FilterOperator
+import enum Marfa.FilterValue
 import Testing
 @testable import MarfaMac
 
@@ -529,6 +535,100 @@ struct FilterClauseTests {
             query, with: FilterState(clauses: [Self.clause("field.status", .is, ["done"])]), targets: Self.targets, seededTypes: nil, catalogue: Self.catalogue)
         #expect(result.query.filter == #"id eq "x" AND properties.owner eq "ann" AND state eq "active" AND properties.status eq "done""#)
         #expect(seed.filter.clauses.count == 1)
+    }
+
+    // MARK: A group or an in list written elsewhere
+
+    private static func eq(_ key: String, _ word: String) -> FilterNode {
+        .condition(FilterCondition(field: .property(key), operator: .eq, value: .text(word)))
+    }
+
+    /// The filter text of nodes, as the core writes it.
+    private static func text(_ nodes: [FilterNode], join: FilterJoin = .all) throws -> String {
+        try FilterExpression(join: join, conditions: nodes).encoded()
+    }
+
+    private static let owners = FilterNode.group(FilterExpression(join: .any, conditions: [eq("owner", "ann"), eq("owner", "bob")]))
+    private static let statuses = FilterNode.condition(
+        FilterCondition(field: .property("status"), operator: .in, value: .list([.text("todo"), .text("doing")])))
+
+    @Test func aGroupIsLockedAndKeptByAWriteBesideTheChipsTheRowShows() throws {
+        let filter = try Self.text([Self.eq("priority", "high"), Self.owners])
+        let query = LibraryViewQuery(types: [Self.task], filter: filter)
+        #expect(ViewDraft.unshownConditions(of: query, catalogue: Self.catalogue) == [try Self.text([Self.owners])])
+        let view = LibraryView(id: ItemID("v"), title: "V", query: query)
+        #expect(ViewDraft.options(for: view, catalogue: Self.catalogue).filter.clauses == [Self.clause("field.priority", .is, ["high"])])
+        let result = ViewDraft.replacing(
+            query, with: FilterState(clauses: [Self.clause("field.priority", .is, ["low"])]), targets: Self.targets, seededTypes: nil,
+            catalogue: Self.catalogue)
+        #expect(result.unkept.isEmpty)
+        let written = try ViewDraft.terms(of: result.query.filter)
+        #expect(written.join == .all)
+        #expect(written.terms == [Self.owners, Self.eq("priority", "low")])
+    }
+
+    @Test func aFilterOfOneGroupOrOfAnyJoinWithAGroupIsShownAsNoChipsAndKeptWhole() throws {
+        for filter in [
+            try Self.text([Self.eq("priority", "high"), Self.owners], join: .any),
+            try Self.text([Self.owners, Self.eq("priority", "high"), Self.eq("status", "todo")], join: .any),
+            try Self.text([Self.owners]),
+        ] {
+            let query = LibraryViewQuery(types: [Self.task], filter: filter)
+            let view = LibraryView(id: ItemID("v"), title: "V", query: query)
+            let state = ViewDraft.options(for: view, catalogue: Self.catalogue).filter
+            #expect(state.clauses.isEmpty, "\(filter)")
+            // Writing the unchanged window, or a chip beside it, never rewrites what the group joins.
+            let same = ViewDraft.replacing(query, with: state, targets: Self.targets, seededTypes: nil, catalogue: Self.catalogue)
+            #expect(same.query.filter == filter)
+        }
+    }
+
+    @Test func aWriteBesideAnAnyFilterWithAGroupIsRefusedAndTheFilterStays() throws {
+        let filter = try Self.text([Self.eq("priority", "high"), Self.owners], join: .any)
+        let query = LibraryViewQuery(types: [Self.task], filter: filter)
+        let result = ViewDraft.replacing(
+            query, with: FilterState(clauses: [Self.clause("field.status", .is, ["done"])]), targets: Self.targets, seededTypes: nil,
+            catalogue: Self.catalogue)
+        #expect(result.query.filter == filter)
+        #expect(result.unkept.contains(.mixedFilters))
+    }
+
+    @Test func anInListIsLockedAndKeptByAWrite() throws {
+        let filter = try Self.text([Self.statuses, Self.eq("priority", "high")])
+        let query = LibraryViewQuery(types: [Self.task], filter: filter)
+        #expect(ViewDraft.unshownConditions(of: query, catalogue: Self.catalogue) == [try Self.text([Self.statuses])])
+        let view = LibraryView(id: ItemID("v"), title: "V", query: query)
+        #expect(ViewDraft.options(for: view, catalogue: Self.catalogue).filter.clauses == [Self.clause("field.priority", .is, ["high"])])
+        let result = ViewDraft.replacing(
+            query, with: FilterState(clauses: []), targets: Self.targets, seededTypes: nil, catalogue: Self.catalogue)
+        #expect(try ViewDraft.terms(of: result.query.filter).terms == [Self.statuses])
+    }
+
+    @Test func aGroupsConditionsCountTowardTheMostAViewTakes() throws {
+        let owners = FilterNode.group(FilterExpression(join: .any, conditions: (1...8).map { Self.eq("owner", "p\($0)") }))
+        let query = LibraryViewQuery(types: [Self.task], filter: try Self.text([owners, Self.eq("priority", "high")]))
+        let beside = ViewDraft.holdability(of: FilterState(clauses: []), beside: query, targets: Self.targets, catalogue: Self.catalogue)
+        // The window's own chip is read back from the filter, so it counts once and the group's eight stand beside it.
+        #expect(beside.count == 8)
+        let fits = ViewDraft.holdability(
+            of: FilterState(clauses: [Self.clause("field.status", .is, ["todo"]), Self.clause("field.notes", .contains, ["x"])]), beside: query,
+            targets: Self.targets, catalogue: Self.catalogue)
+        #expect(fits.unkept.isEmpty)
+        #expect(fits.count == 10)
+        let more = ViewDraft.holdability(
+            of: FilterState(clauses: [
+                Self.clause("field.status", .is, ["todo"]), Self.clause("field.notes", .contains, ["x"]),
+                Self.clause("field.priority", .is, ["high"]),
+            ]), beside: query, targets: Self.targets, catalogue: Self.catalogue)
+        #expect(more.unkept == [.tooManyFilters])
+        #expect(more.count == 11)
+    }
+
+    @Test func aWriteOfTheWindowsConditionsEncodesFlatConditionNodes() throws {
+        let combined = Self.filter([Self.clause("field.status", .is, ["todo"]), Self.clause("field.priority", .is, ["high"])])
+        let nodes = try ViewDraft.terms(of: combined.filter).terms
+        #expect(nodes.count == 2)
+        #expect(nodes.allSatisfy { if case .condition = $0 { true } else { false } })
     }
 
     // MARK: What a clause keeps in the window

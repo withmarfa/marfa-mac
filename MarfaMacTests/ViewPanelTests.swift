@@ -397,6 +397,23 @@ struct ViewPanelTests {
         #expect(filter.contains("todo"))
     }
 
+    @Test func aGroupAndAnInListWrittenElsewhereSurviveAChangeOfTheChip() async throws {
+        let group = FilterNode.group(FilterExpression(join: .any, conditions: [
+            .condition(FilterCondition(field: .property("owner"), operator: .eq, value: .text("ann"))),
+            .condition(FilterCondition(field: .property("owner"), operator: .eq, value: .text("bob"))),
+        ]))
+        let list = FilterNode.condition(
+            FilterCondition(field: .property("area"), operator: .in, value: .list([.text("home"), .text("work")])))
+        let filter = try FilterExpression(conditions: [list, group]).encoded()
+        let (browser, library, _) = Self.opened(filter: filter)
+        #expect(ViewDraft.unshownConditions(of: Self.view(filter: filter).query, catalogue: library.catalogue).count == 2)
+        await Self.change(browser) { browser.setFilter(Self.status, values: ["todo"]) }
+        let written = try ViewDraft.terms(of: Self.held(library)?.query.filter)
+        #expect(written.join == .all)
+        #expect(written.terms.count == 3)
+        #expect(Array(written.terms.prefix(2)) == [list, group])
+    }
+
     @Test func severalWordsBesideAnotherChipAreSavedAsNotTheOthersAndTheViewShowsNoChange() async {
         let (browser, library, _) = Self.opened()
         let priority = ViewDraft.columnID(of: "properties.priority") ?? "field.priority"

@@ -6,9 +6,10 @@ import Marfa
 ///
 /// A clause becomes a piece: the conditions it takes and how they join among themselves (a chip of several "is" values is
 /// OR, one of several "is not" values is AND, a date's bounds are AND). The pieces join by AND, or all by OR where the row
-/// says Any. Marfa's grammar has no parenthesis, so a combination that needs both joins is not held (`Unkept.mixedFilters`),
-/// except where the chip can be said the other way: "is" several words of a closed field is saved as "is not" its other
-/// words, which joins by AND.
+/// says Any. The window offers no group, so a combination that needs both joins is not held (`Unkept.mixedFilters`), except
+/// where the chip can be said the other way: "is" several words of a closed field is saved as "is not" its other words, which
+/// joins by AND. A group or an `in` condition that a view already holds is not the window's to show or change: it is kept
+/// as it is beside whatever the window writes (`unshownConditions`).
 /// Reading and writing stay together so both directions can be checked against the same grammar.
 nonisolated extension ViewDraft {
     /// The field the row stores the Type filter under, which a view also holds as its listed types.
@@ -199,8 +200,8 @@ nonisolated extension ViewDraft {
             entries.append((clause, target, piece))
         }
         let held = base.terms
-        let raw = held.count + entries.reduce(0) { $0 + $1.piece.conditions.count }
-        guard !entries.isEmpty else { return Combination(filter: unchanged, unkept: unkept, count: held.count) }
+        let raw = count(of: held) + entries.reduce(0) { $0 + $1.piece.conditions.count }
+        guard !entries.isEmpty else { return Combination(filter: unchanged, unkept: unkept, count: count(of: held)) }
         func refused(_ reason: Unkept) -> Combination { Combination(filter: unchanged, unkept: unkept + [reason], count: raw) }
 
         var pieces = entries.map(\.piece)
@@ -223,13 +224,14 @@ nonisolated extension ViewDraft {
                 }
             }
         }
-        let conditions = held + pieces.flatMap(\.conditions)
-        guard conditions.count <= maxConditions else { return Combination(filter: unchanged, unkept: unkept + [.tooManyFilters], count: conditions.count) }
+        let nodes = held + pieces.flatMap(\.conditions).map(FilterNode.condition)
+        let total = count(of: nodes)
+        guard total <= maxConditions else { return Combination(filter: unchanged, unkept: unkept + [.tooManyFilters], count: total) }
         do {
-            let text = try FilterExpression(join: join, conditions: conditions).encoded()
-            return Combination(filter: text, unkept: unkept, count: conditions.count)
+            let text = try FilterExpression(join: join, conditions: nodes).encoded()
+            return Combination(filter: text, unkept: unkept, count: total)
         } catch {
-            return Combination(filter: unchanged, unkept: unkept + [.refused(message(of: error))], count: conditions.count)
+            return Combination(filter: unchanged, unkept: unkept + [.refused(message(of: error))], count: total)
         }
     }
 
@@ -251,7 +253,7 @@ nonisolated extension ViewDraft {
             return holdability(of: state, targets: targets, catalogue: catalogue, calendar: calendar)
         }
         let reading = read(parsed, among: scope(of: query, catalogue: catalogue), catalogue: catalogue, calendar: calendar)
-        let owned = Set(reading.items.filter { targets[$0.clause.field] != nil }.flatMap(\.conditions))
+        let owned = Set(reading.items.filter { targets[$0.clause.field] != nil }.flatMap(\.conditions).map(FilterNode.condition))
         let kept = parsed.terms.filter { !owned.contains($0) }
         return combine(
             base: Parsed(terms: kept, join: parsed.join), adding: state, targets: targets, catalogue: catalogue, calendar: calendar,
@@ -311,10 +313,25 @@ nonisolated extension ViewDraft {
 
     // MARK: Reading
 
-    /// A filter's conditions, in order, and what joins them.
+    /// A filter's nodes, in order, and what joins them. A node is a condition or a group of conditions.
     struct Parsed: Hashable {
-        var terms: [FilterCondition]
+        var terms: [FilterNode]
         var join: FilterJoin
+
+        /// The nodes that are single conditions, which a group's own are not.
+        var conditions: [FilterCondition] {
+            terms.compactMap { if case .condition(let condition) = $0 { condition } else { nil } }
+        }
+    }
+
+    /// How many conditions the nodes hold, which Marfa counts one by one inside a group and counts a group as none.
+    static func count(of nodes: [FilterNode]) -> Int {
+        nodes.reduce(0) { total, node in
+            switch node {
+            case .condition: total + 1
+            case .group(let group): total + count(of: group.conditions)
+            }
+        }
     }
 
     /// A filter's conditions as the core reads them; throws what it refuses.
@@ -324,9 +341,14 @@ nonisolated extension ViewDraft {
         return Parsed(terms: expression.conditions, join: expression.join)
     }
 
+    /// The text of one node on its own, or nil where the core refuses it.
+    static func text(of node: FilterNode) -> String? {
+        try? FilterExpression(conditions: [node]).encoded()
+    }
+
     /// The text of one condition on its own, or nil where the core refuses it.
     static func text(of condition: FilterCondition) -> String? {
-        try? FilterExpression(conditions: [condition]).encoded()
+        text(of: .condition(condition))
     }
 
     /// A clause a view's condition stands for, with the conditions that made it.
@@ -344,7 +366,7 @@ nonisolated extension ViewDraft {
             FilterState(clauses: items.map(\.clause), matchesAny: matchesAny && items.count > 1)
         }
 
-        var shown: [FilterCondition] { items.flatMap(\.conditions) }
+        var shown: [FilterNode] { items.flatMap(\.conditions).map(FilterNode.condition) }
     }
 
     /// The types a view lists and their subtypes, which its filter's fields are looked for in; none where it lists every type.
@@ -456,7 +478,12 @@ nonisolated extension ViewDraft {
     /// every one of them does, as one row that matches any: values of one field are one chip. A condition the window cannot
     /// show is not in the reading, which the view keeps as it is.
     static func read(_ parsed: Parsed, among types: Set<TypeID>, catalogue: Catalogue, calendar: Calendar = .current) -> Reading {
-        let atoms = parsed.terms.map { condition in clause(of: condition, among: types, catalogue: catalogue, calendar: calendar).map { (condition, $0.target, $0.clause) } }
+        // A group is never a clause of the window's, so it keeps the filter from reading as clauses where Any joins it.
+        let atoms = parsed.terms.map { node -> (FilterCondition, FilterTarget, FilterClause)? in
+            guard case .condition(let condition) = node,
+                  let read = clause(of: condition, among: types, catalogue: catalogue, calendar: calendar) else { return nil }
+            return (condition, read.target, read.clause)
+        }
         var reading = Reading()
         if parsed.join == .any, parsed.terms.count > 1 {
             guard !atoms.contains(where: { $0 == nil }) else { return Reading() }
@@ -510,7 +537,8 @@ nonisolated extension ViewDraft {
         }
     }
 
-    /// The conditions of a view's filter the window has no filter for, as Marfa writes them. Saving a change of filters
+    /// The conditions and groups of a view's filter the window has no filter for, as Marfa writes them: another app or the
+    /// command line may have written a group or an `in` list, which the window cannot say. Saving a change of filters
     /// leaves them as they are, and the panel lists them so they are not a surprise.
     static func unshownConditions(of query: LibraryViewQuery, catalogue: Catalogue, calendar: Calendar = .current) -> [String] {
         guard let parsed = try? terms(of: query.filter) else { return [] }
@@ -555,7 +583,7 @@ nonisolated extension ViewDraft {
     }
 
     private static func exactTypes(in parsed: Parsed) -> (conditions: [FilterCondition], values: Set<String>) {
-        let own = parsed.terms.filter { condition in
+        let own = parsed.conditions.filter { condition in
             if case .system(.type) = condition.field, condition.operator == .eq, case .text(let text)? = condition.value { return !text.isEmpty }
             return false
         }
@@ -596,7 +624,9 @@ nonisolated extension ViewDraft {
                 } else if chosen.isSubset(of: own.values) {
                     // Fewer than the place's own, which stay and are narrowed by the filter.
                 } else {
-                    let rest = parsed.terms.filter { !own.conditions.contains($0) }
+                    let rest = parsed.terms.filter { node in
+                        if case .condition(let condition) = node { !own.conditions.contains(condition) } else { true }
+                    }
                     query.filter = rest.isEmpty ? nil : try? FilterExpression(join: parsed.join, conditions: rest).encoded()
                     let narrowed = narrowing(chosen, listed: query.types, catalogue: catalogue)
                     if let types = narrowed.types { query.types = types }
@@ -659,7 +689,7 @@ nonisolated extension ViewDraft {
             result.types = []
         }
         window = normalized(window.clauses, matchesAny: window.matchesAny)
-        let ownedConditions = Set(owned.flatMap(\.conditions))
+        let ownedConditions = Set(owned.flatMap(\.conditions).map(FilterNode.condition))
         let kept = parsed.terms.filter { !ownedConditions.contains($0) }
         let combination = combine(
             base: Parsed(terms: kept, join: parsed.join), adding: window, targets: targets, catalogue: catalogue, calendar: calendar,

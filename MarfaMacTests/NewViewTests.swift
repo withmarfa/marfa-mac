@@ -64,7 +64,7 @@ struct NewViewTests {
         let draft = try #require(ViewDraft.draft(SavedViews.window(browser, in: library, order: Self.order), catalogue: library.catalogue, views: []))
         #expect(draft.unkept.contains { if case .searchToken = $0 { true } else { false } })
         let made = try #require(await browser.finishViewPanel(in: library, order: Self.order))
-        let terms = try ViewDraft.terms(of: made.query.filter).terms
+        let terms = try ViewDraft.terms(of: made.query.filter).conditions
         #expect(terms.contains { $0.field == .tags && $0.operator == .contains && $0.value == .text("zine") })
         #expect(terms.count == 1)
     }
@@ -111,7 +111,7 @@ struct NewViewTests {
         let (browser, library) = Self.window()
         let made = try await Self.make(.favorites, in: browser, library)
         let read = try #require(Self.overTheWire(made))
-        let terms = try ViewDraft.terms(of: read.query.filter).terms
+        let terms = try ViewDraft.terms(of: read.query.filter).conditions
         #expect(terms.contains { $0.field == .tags && $0.operator == .contains && $0.value == .text(ItemTag.favorite) })
         #expect(Place.home(of: read.query, catalogue: library.catalogue) == .type(Self.task))
     }

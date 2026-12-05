@@ -250,7 +250,7 @@ nonisolated struct SearchNarrowing: Hashable, Sendable {
         guard !conditions.isEmpty else { return nil }
         guard conditions.count <= maxConditions else { throw Refusal.tooManyConditions }
         do {
-            return try FilterExpression(join: join, conditions: conditions).encoded()
+            return try FilterExpression(join: join, conditions: conditions.map(FilterNode.condition)).encoded()
         } catch {
             throw Refusal.refused(ViewDraft.message(of: error))
         }
