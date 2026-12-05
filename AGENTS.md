@@ -1,6 +1,4 @@
-> **This repository is archived and read-only as of 5 December 2026.** Marfa for Mac is no longer developed.
-> WithMarfa's Mac app is now Marfa Browser ([`withmarfa/marfa-browser`](https://github.com/withmarfa/marfa-browser)).
-> The code stays here as a reference for parts that may be lifted.
+> **This repository is archived and read-only.** Marfa for Mac is no longer developed. WithMarfa's Mac app is now Marfa Browser (`withmarfa/marfa-browser`). The code stays here as a reference for parts that may be lifted.
 
 # Marfa for Mac
 
