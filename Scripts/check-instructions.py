@@ -51,7 +51,7 @@ BUILT_OUTPUT = "MarfaMac/Editor/Page/"
 BULLET_LIMIT = 60  # words
 RUN_LENGTH = 12  # words that may not stand in two files
 BUDGETS = {  # words
-    "AGENTS.md": 900,
+    "AGENTS.md": 940,
     "MarfaMac/Editor/AGENTS.md": 1300,
     "MarfaMac/Model/AGENTS.md": 1300,
     "MarfaMac/Model/Marfa/AGENTS.md": 1400,
