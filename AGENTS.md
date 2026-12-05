@@ -1,3 +1,7 @@
+> **This repository is archived and read-only as of 5 December 2026.** Marfa for Mac is no longer developed.
+> WithMarfa's Mac app is now Marfa Browser ([`withmarfa/marfa-browser`](https://github.com/withmarfa/marfa-browser)).
+> The code stays here as a reference for parts that may be lifted.
+
 # Marfa for Mac
 
 A macOS app for a Marfa server's items. It works only through the `marfa-swift` package's working copy, names no item type but its own hidden settings, and holds no power that another app lacks.
