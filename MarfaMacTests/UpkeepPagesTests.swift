@@ -46,9 +46,9 @@ nonisolated private func record(_ name: String, hoursAgo: Int = 0) -> BackupReco
 @MainActor
 @Suite(.hangLimit) struct BackupsModelTests {
     @Test func anUnreportedBackupIntervalHasNoNumericValue() {
-        let interval: Int? = ClientOwnerCalls.upkeep(.init(instanceId: "instance-1")).intervalSeconds
+        let interval: Int? = ClientOwnerCalls.upkeep(.init(instanceId: "instance-1", enforcementRevision: "r1")).intervalSeconds
         #expect(interval == nil)
-        #expect(ClientOwnerCalls.upkeep(.init(instanceId: "instance-1", backupIntervalSeconds: 0)).intervalSeconds == 0)
+        #expect(ClientOwnerCalls.upkeep(.init(instanceId: "instance-1", enforcementRevision: "r1", backupIntervalSeconds: 0)).intervalSeconds == 0)
     }
 
     private func bench(grants: Set<InstancePermission> = [.backupsManage, .configManage]) -> OwnerBench {
