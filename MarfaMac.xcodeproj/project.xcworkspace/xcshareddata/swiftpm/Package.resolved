@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/withmarfa/marfa-swift",
       "state" : {
-        "revision" : "5101439949d5c3bf66bace5fa0de0d3fbeca3cdb",
-        "version" : "0.0.121"
+        "revision" : "c10244d5382575fe37c293567e1c097c25503c3c",
+        "version" : "0.0.123"
       }
     },
     {
