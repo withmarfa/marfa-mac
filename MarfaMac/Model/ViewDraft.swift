@@ -68,7 +68,7 @@ nonisolated enum ViewDraft {
         case searchToken(String)
         /// A column whose filter a view cannot express.
         case filter(column: String)
-        /// Filters that need both AND and OR, which a Marfa filter never mixes.
+        /// Filters that need both AND and OR, which the window does not group.
         case mixedFilters
         /// Filters that would need more conditions than a Marfa filter takes.
         case tooManyFilters
@@ -363,7 +363,7 @@ nonisolated enum ViewDraft {
     /// on the type shows that condition as its Type filter instead, so its types are not seeded.
     static func seededTypes(of query: LibraryViewQuery, catalogue: Catalogue) -> [String]? {
         guard query.types.count > 1, query.types.allSatisfy({ catalogue.descendants(of: $0).isEmpty }) else { return nil }
-        if let parsed = try? terms(of: query.filter), parsed.terms.contains(where: { if case .system(.type) = $0.field { true } else { false } }) { return nil }
+        if let parsed = try? terms(of: query.filter), parsed.conditions.contains(where: { if case .system(.type) = $0.field { true } else { false } }) { return nil }
         return query.types.map(\.rawValue)
     }
 

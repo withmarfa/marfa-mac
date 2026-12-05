@@ -82,7 +82,7 @@ The page gate checks connection and permissions. A configured Marfa keeps its Ac
 - **Changes to one type run one at a time** (`TypesModel`), each built from the type as read just before sending, because `PUT /types/{id}` replaces the whole type and has no version. Guidance goes back as it was.
 - **A choice list changes by the word**, never as a whole list, so a change made elsewhere is kept.
 - **A folder setting is sent on the version the person saw.** A newer reading keeps the typed value, which only Return sends again.
-- **A webhook's events are read again just before sending**, which narrows the race and does not close it (withmarfa/marfa#3408).
+- **A webhook change names the version read.** One made elsewhere since is refused, and the page reads the webhook again.
 - **Only what was read before is "changed somewhere else".** A `409` the server words itself shows those words, on the field they name.
 
 ## Health and updates
@@ -122,7 +122,7 @@ The page gate checks connection and permissions. A configured Marfa keeps its Ac
 
 ## What the server does not offer yet
 
-- A webhook's version (withmarfa/marfa#3408), an enforcement precondition (withmarfa/marfa#3535) and a type move's (withmarfa/marfa#3536).
+- An enforcement precondition (withmarfa/marfa#3535) and a type move's (withmarfa/marfa#3536).
 - Files in a mapping (withmarfa/marfa#3505), link counts by type (withmarfa/marfa#3533), a folder's contents (withmarfa/marfa#3534).
 - How often a folder is read in full (withmarfa/marfa-swift#556), and a recent sign-in before a write (withmarfa/marfa-swift#557), so Private Addresses can write over a change made during that sign-in.
 - A webhook's new secret, a secret of several lines, and an audit log's total.

@@ -1228,7 +1228,7 @@ private func word(_ value: String, _ group: String) -> StatusWordRecord { Status
         let definition = Components.Schemas.TypeDefinition(
             id: id, label: "Job", plural: "Jobs", description: "Kitchens", guidance: guidance, parent: parent,
             fields: .init(additionalProperties: fields), tables: .init(additionalProperties: [:]), version: 3)
-        return .init(value1: definition, value2: .init(provenance: .init(origin: origin), ownRoles: []))
+        return .init(value1: definition, value2: .init(provenance: .init(origin: origin), ownRoles: [], creatable: true))
     }
 
     private let task = TypeDefinitionEdit.Listed(
@@ -1236,7 +1236,7 @@ private func word(_ value: String, _ group: String) -> StatusWordRecord { Status
             id: "core.task", label: "Task", fields: .init(additionalProperties: [
                 "status": Definition(_type: .status, statusValues: [Word(value: "not_started", group: .notStarted)])
             ]), version: 0),
-        value2: .init(provenance: .init(origin: .platform), ownRoles: []))
+        value2: .init(provenance: .init(origin: .platform), ownRoles: [], creatable: true))
 
     @Test func aChangeSendsTheGuidanceBackAsItWas() throws {
         let job = listed("user.job", parent: "core.task", guidance: "One job is one piece of paid work.")

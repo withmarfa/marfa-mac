@@ -55,6 +55,8 @@ nonisolated struct OwnerWebhook: Identifiable, Hashable, Sendable {
     }
 
     let id: String
+    /// The version the server holds, which a change names so that one made elsewhere since is refused.
+    var version: Int
     var url: String
     /// The event names as the server sent them, so an event this build doesn't know is kept when others change.
     var events: [String]
@@ -87,8 +89,10 @@ nonisolated struct NewWebhook: Hashable, Sendable {
     var typeFilter: String?
 }
 
-/// What a change to a webhook sends: only what is named, so a webhook changed somewhere else keeps its other fields.
+/// What a change to a webhook sends: only what is named, so a webhook changed somewhere else keeps its other fields, and
+/// the version it was read at, so one changed since is refused as a `conflict`.
 nonisolated struct WebhookChange: Hashable, Sendable {
+    var version: Int
     var url: String?
     var events: [String]?
     /// `.some(nil)` sends every type.
@@ -105,7 +109,7 @@ nonisolated struct CreatedWebhook: Sendable {
 extension ClientOwnerCalls {
     private static func webhook(_ webhook: Components.Schemas.Webhook, maker: OwnerWebhook.Maker? = nil) -> OwnerWebhook {
         OwnerWebhook(
-            id: webhook.id, url: webhook.url, events: webhook.events, typeFilter: webhook.typeFilter,
+            id: webhook.id, version: webhook.version, url: webhook.url, events: webhook.events, typeFilter: webhook.typeFilter,
             secretTail: String(webhook.secret.suffix(4)), active: webhook.active, created: date(webhook.createdAt), maker: maker)
     }
 
@@ -167,7 +171,7 @@ extension ClientOwnerCalls {
                 events: change.events.map { names in
                     names.compactMap { Operations.UpdateWebhook.Input.Body.JsonPayload.EventsPayloadPayload(rawValue: $0) }
                 },
-                typeFilter: filter, active: change.active)
+                typeFilter: filter, active: change.active, version: change.version)
             return Self.webhook(try await client.updateWebhook(path: .init(id: id), body: .json(body)).ok.body.json)
         }
     }

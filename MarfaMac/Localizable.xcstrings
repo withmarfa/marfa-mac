@@ -11818,6 +11818,9 @@
     "This view has changed since, so that change was left as it is." : {
 
     },
+    "This view holds a condition that can’t be changed here, so a new condition can’t be combined with it." : {
+
+    },
     "This view was changed elsewhere since this window read it, so nothing was saved. The window now shows the view as it is; make your changes again." : {
       "extractionState" : "manual"
     },

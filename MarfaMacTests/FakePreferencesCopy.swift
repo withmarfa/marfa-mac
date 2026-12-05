@@ -233,7 +233,7 @@ actor FakePreferencesCopy: PreferencesCopy {
             switch operation {
             case .put(let id?, let values):
                 held[item]?.rows[table, default: [:]][id] = (values["key"]?.string ?? "", values["setting"]?.string ?? "", values["value"]?.string ?? "")
-            case .delete(let id): held[item]?.rows[table]?[id] = nil
+            case .delete(let id, _): held[item]?.rows[table]?[id] = nil
             default: break
             }
         }

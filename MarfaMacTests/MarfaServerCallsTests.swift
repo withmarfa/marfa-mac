@@ -39,7 +39,7 @@ import Testing
     @Test func theServersSettingsAreReadByTheirNames() {
         let answer = Components.Schemas.InstanceConfig(
             instanceId: "i-1", versionRecentDays: 7, versionDailySnapshotDays: 30, versionWeeklySnapshotDays: 90,
-            name: "Home", trashRetentionDays: 30)
+            name: "Home", trashRetentionDays: 30, enforcementRevision: "r1")
         let config = MarfaServerCalls.config(answer)
         #expect(config.instanceID == "i-1")
         #expect(config.values[.name] == .text("Home"))

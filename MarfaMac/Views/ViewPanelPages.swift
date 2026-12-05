@@ -175,7 +175,7 @@ struct ViewPanelFilter: View {
         }
         addCondition(offer: offer, room: isView ? ViewDraft.maxConditions - held.count : nil)
             .disabled(isFull)
-        if let note = holdingNote(held: held, isView: isView, relative: relative.map(\.clause), offer: offer) {
+        if let note = holdingNote(held: held, isView: isView, hasLocked: !locked.isEmpty, relative: relative.map(\.clause), offer: offer) {
             Text(verbatim: note)
                 .interfaceFont(.callout)
                 .foregroundStyle(.secondary)
@@ -306,11 +306,17 @@ struct ViewPanelFilter: View {
     }
 
     /// What the conditions cannot be saved as, said before the person tries, in a place that is a view or could be one.
-    private func holdingNote(held: ViewDraft.Combination, isView: Bool, relative: [FilterClause], offer: FilterOffer) -> String? {
+    private func holdingNote(
+        held: ViewDraft.Combination, isView: Bool, hasLocked: Bool, relative: [FilterClause], offer: FilterOffer
+    ) -> String? {
         guard isView else { return nil }
         for unkept in held.unkept {
             switch unkept {
             case .mixedFilters:
+                // A locked condition is kept beside the others, so it is what blocks the join.
+                if hasLocked {
+                    return String(localized: "This view holds a condition that can’t be changed here, so a new condition can’t be combined with it.")
+                }
                 return String(localized: "A view can save only conditions that all apply, or all of which any one may apply.")
             case .tooManyFilters:
                 return String(localized: "A view keeps up to \(ViewDraft.maxConditions) conditions; this one has \(held.count).")

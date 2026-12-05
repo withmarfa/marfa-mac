@@ -103,15 +103,15 @@ extension LiveMarfaTests {
                 let identity = try await calls.identity()
                 #expect(identity.keyID != nil, "a key's own read answers the key")
                 #expect(try #require(listed.maker).kind == .key && identity.made(try #require(listed.maker)), "the webhook this key made is its own")
-                let events = try await calls.change(webhook: made.webhook.id, WebhookChange(events: ["item.created"]))
+                let events = try await calls.change(webhook: made.webhook.id, WebhookChange(version: made.webhook.version, events: ["item.created"]))
                 #expect(events.events == ["item.created"])
                 #expect(events.url == made.webhook.url, "a change names only what it sends")
-                let allTypes = try await calls.change(webhook: made.webhook.id, WebhookChange(typeFilter: .some(nil)))
+                let allTypes = try await calls.change(webhook: made.webhook.id, WebhookChange(version: events.version, typeFilter: .some(nil)))
                 #expect(allTypes.typeFilter == nil)
-                let off = try await calls.change(webhook: made.webhook.id, WebhookChange(active: false))
+                let off = try await calls.change(webhook: made.webhook.id, WebhookChange(version: allTypes.version, active: false))
                 #expect(!off.active)
                 await #expect(throws: OwnerFailure.self) {
-                    _ = try await calls.change(webhook: made.webhook.id, WebhookChange(events: []))
+                    _ = try await calls.change(webhook: made.webhook.id, WebhookChange(version: off.version, events: []))
                 }
                 _ = try await calls.deliveries(of: made.webhook.id)
             } catch {

@@ -120,7 +120,7 @@ extension Browser {
         let match = library.views(in: place).first { view in
             switch start {
             case .favorites:
-                let terms = (try? ViewDraft.terms(of: view.query.filter))?.terms ?? []
+                let terms = (try? ViewDraft.terms(of: view.query.filter))?.conditions ?? []
                 return terms.contains { $0.field == .tags && $0.operator == .contains && $0.value == .text(ItemTag.favorite) }
             case .recentlyAdded:
                 return view.group == nil && view.sort.first == LibraryViewSort(field: "created_at", ascending: false)

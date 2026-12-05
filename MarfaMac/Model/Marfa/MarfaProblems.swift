@@ -247,7 +247,7 @@ nonisolated enum MarfaProblems {
         switch kind {
         case .createItem: .create
         case .updateItem: .edit
-        case .deleteItem: .delete
+        case .deleteItem, .trashNamedItem: .delete
         case .restoreItem: .restore
         case .transitionItem: .transition
         case .addTag: .tag

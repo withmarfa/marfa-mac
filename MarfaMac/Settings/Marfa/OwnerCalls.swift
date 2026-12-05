@@ -295,7 +295,7 @@ nonisolated protocol OwnerCalls: Sendable {
     /// One webhook as the server holds it now.
     func webhook(_ id: String) async throws(OwnerFailure) -> OwnerWebhook
     func create(_ webhook: NewWebhook) async throws(OwnerFailure) -> CreatedWebhook
-    /// Changes only what `change` names and answers the webhook as the server holds it.
+    /// Changes only what `change` names, if the webhook is still at `change.version`, and answers the webhook as the server holds it.
     func change(webhook id: String, _ change: WebhookChange) async throws(OwnerFailure) -> OwnerWebhook
     func delete(webhook id: String) async throws(OwnerFailure)
     func deliveries(of webhook: String, limit: Int) async throws(OwnerFailure) -> [WebhookDeliveryInfo]

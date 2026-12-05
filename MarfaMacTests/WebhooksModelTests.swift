@@ -11,7 +11,7 @@ import Testing
         events: [String] = ["item.created", "item.updated"], active: Bool = true, maker: String = Self.me, makerName: String? = "Marfa for Mac"
     ) -> OwnerWebhook {
         OwnerWebhook(
-            id: id, url: url, events: events, typeFilter: type, secretTail: "8f2c", active: active, created: Date(timeIntervalSince1970: 1_700_000_000),
+            id: id, version: 1, url: url, events: events, typeFilter: type, secretTail: "8f2c", active: active, created: Date(timeIntervalSince1970: 1_700_000_000),
             maker: .init(kind: maker == Self.me ? .key : .app, id: maker, name: makerName))
     }
 
@@ -32,7 +32,7 @@ import Testing
 
     private static func keyHook(_ id: String, maker: String, name: String?) -> OwnerWebhook {
         OwnerWebhook(
-            id: id, url: "https://\(id).example.com/hook", events: ["item.created"], typeFilter: nil, secretTail: "1a2b", active: true,
+            id: id, version: 1, url: "https://\(id).example.com/hook", events: ["item.created"], typeFilter: nil, secretTail: "1a2b", active: true,
             created: Date(timeIntervalSince1970: 1_700_000_100), maker: .init(kind: .key, id: maker, name: name))
     }
 
@@ -529,6 +529,23 @@ import Testing
         #expect(model.webhooks[0].typeFilter == nil)
         await model.setType("core.note", for: model.webhooks[0])
         #expect(model.webhooks[0].typeFilter == "core.note")
+    }
+
+    @Test func aChangeToAWebhookChangedElsewhereIsRefusedAndThePageReadsItAgain() async {
+        let bench = OwnerBench()
+        let model = model(bench, hooks: [Self.hook("a", type: "core.task")])
+        await model.load()
+        let stale = model.webhooks[0]
+        bench.calls.state.withLock {
+            $0.webhooks[0].version = 4
+            $0.webhooks[0].events = ["item.updated"]
+        }
+        await model.setType(nil, for: stale)
+        #expect(model.rowErrors["a"] == .conflict)
+        #expect(bench.calls.state.withLock { $0.webhookChanges.isEmpty }, "the server took nothing")
+        #expect(model.webhooks[0].version == 4 && model.webhooks[0].events == ["item.updated"], "the page shows what the server holds")
+        await model.setType(nil, for: model.webhooks[0])
+        #expect(model.webhooks[0].typeFilter == nil)
     }
 
     @Test func turningSendingOffAsksFirstAndNamesWhatItDrops() async throws {

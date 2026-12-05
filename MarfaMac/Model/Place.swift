@@ -245,7 +245,7 @@ nonisolated extension Place {
         let required = parsed.join == .all || parsed.terms.count == 1
         var collections: [(id: ItemID, required: Bool)] = []
         var sources: [(code: String, required: Bool)] = []
-        for condition in parsed.terms where condition.operator == .eq {
+        for condition in parsed.conditions where condition.operator == .eq {
             guard case .text(let value)? = condition.value else { continue }
             // Membership is the item's own edge to the collection; the reverse edge is another condition.
             if case .edge(let type, .outbound) = condition.field,

@@ -109,13 +109,12 @@ A filter is a `FilterClause`: a field, a `FilterOp` and values, shown as a chip.
 | To and from a saved view's query | `ViewDraft` in `ViewDraft+Filters.swift` |
 
 - **Filter changes reach every part above.** Test that local matching and queries keep the same items (`FilterClauseTests`, `ViewDraftTests`).
-- **Marfa's filter is one list, joined all by and or all by or.** A mix is refused before it is sent (`search-and-filters/filter-mixed-logic`), except that "is" several words of a closed field is written as "is not" the others.
+- **The window's filter has no group and joins all by and or all by or.** A mix is refused (`Unkept.mixedFilters`), except an "is" of several words, written as "is not" the rest. A saved view's group or `in` condition stays in place with the same meaning (`ViewDraft.unshownConditions`).
 - **Untouched Type conditions stay,** including every type in an Any filter.
-- **A view takes ten conditions.** Each value and each bound of a date counts.
-- **Marfa has no relative date or filter group,** so the Filter page offers neither. A default view still reads relative dates it already holds (`FilterOp.isRelative`).
+- **A view takes ten conditions.** Each value, date bound and group condition counts.
+- **Marfa has no relative date,** so the Filter page offers none. A default view still reads relative dates it already holds (`FilterOp.isRelative`).
 - **Marfa offers no "does not include"** for people or tags and no filters on lists of words.
 - **Datetime filters use the Mac's clock and offset.** Date-only filters use UTC (`FilterTarget.isDateOnly`).
-- **Locked rows preserve conditions the window cannot show.**
 - **What a view cannot keep is said on the Filter page** before the person saves.
 - **An unfinished filter hides nothing** and is dropped when its panel closes.
 
